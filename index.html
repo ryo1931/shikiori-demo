@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Shikiori 味の視覚化デモ（スワイプ対応）</title>
+<style>
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    background: #faf8f4;
+    color: #333;
+    padding: 24px;
+    line-height: 1.5;
+  }
+
+  .card {
+    max-width: 380px;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.07);
+    border-radius: 16px;
+    padding: 20px 20px 16px;
+    box-shadow: 0 24px 48px rgba(0,0,0,0.06);
+    margin: 0 auto;
+  }
+
+  .header-block {
+    margin-bottom: 16px;
+    text-align: center;
+  }
+
+  .sake-top-layout {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: nowrap;
+  }
+
+  .sake-image-wrap {
+    width: 90px;
+    height: 220px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: radial-gradient(circle at 50% 30%, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0) 70%);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sake-image-wrap img {
+    max-height: 200px;
+    max-width: 70px;
+    object-fit: contain;
+    display: block;
+  }
+
+  .sake-headtext {
+    text-align: left;
+    max-width: 200px;
+  }
+
+  .sake-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: #222;
+    line-height: 1.4;
+  }
+  .sake-meta {
+    font-size: 12px;
+    color: #666;
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+
+  .chart-wrapper {
+    position: relative;
+    width: 320px;
+    height: auto;
+    margin: 16px auto 0;
+  }
+
+  .radar-area,
+  .empathy-area {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+
+  .chart-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .subhead {
+    font-size: 12px;
+    font-weight: 600;
+    color: #222;
+    text-align: center;
+    flex: 1;
+  }
+
+  .step-btn {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.2);
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.2;
+    padding: 4px 6px;
+    min-width: 24px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .step-btn:active {
+    background: #faf8f4;
+  }
+
+  .current-step-label {
+    font-weight: 600;
+    color: #222;
+    font-size: 11px;
+  }
+
+  canvas {
+    display: block;
+    margin: 0 auto;
+  }
+
+  #flavorRadar {
+    width: 260px;
+    height: 260px;
+    touch-action: pan-y;
+  }
+  #empathyMap {
+    width: 260px;
+    height: 200px;
+    touch-action: pan-y;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    justify-content: center;
+    font-size: 11px;
+    margin-top: 8px;
+    color: #444;
+    line-height: 1.4;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(0,0,0,0.2);
+  }
+
+  .subnote-block {
+    font-size: 10px;
+    color: #999;
+    background: #fff;
+    border-radius: 8px;
+    border: 1px solid rgba(0,0,0,0.07);
+    padding: 10px 12px;
+    line-height: 1.5;
+    margin-top: 8px;
+  }
+
+  .explain-block {
+    font-size: 11px;
+    color: #777;
+    background: #f4f1ea;
+    border-radius: 10px;
+    padding: 12px 14px;
+    border: 1px solid rgba(0,0,0,0.05);
+    margin-top: 16px;
+  }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 20px;
+    margin-bottom: 6px;
+    color: #222;
+  }
+
+  .brewery-block {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.07);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    font-size: 12px;
+    color: #444;
+    line-height: 1.5;
+  }
+
+  .brew-row-label {
+    font-weight: 600;
+    color: #222;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  .brew-row-value {
+    margin-bottom: 8px;
+    white-space: pre-line;
+  }
+
+  .brew-sub-materials {
+    border-top: 1px solid rgba(0,0,0,0.06);
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+  .brew-mat-row {
+    margin-bottom: 8px;
+  }
+  .brew-mat-name {
+    font-weight: 600;
+    color: #222;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  .brew-mat-desc {
+    font-size: 12px;
+    color: #444;
+    line-height: 1.4;
+  }
+
+  .notes {
+    font-size: 12px;
+    color: #444;
+    background: #fff;
+    border-radius: 8px;
+    border: 1px solid rgba(0,0,0,0.07);
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .notes p {
+    margin: 4px 0;
+  }
+
+  .recommend-block {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.07);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .recommend-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #222;
+    margin-bottom: 8px;
+  }
+
+  /* ★ rec-item はカード本体 */
+  .rec-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    padding: 8px;
+    transition: background 0.15s ease;
+    cursor: pointer;
+  }
+  .rec-item:hover {
+    background: #faf8f4;
+  }
+  .rec-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .rec-thumb-wrap {
+    width: 48px;
+    height: 80px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: radial-gradient(circle at 50% 30%, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0) 70%);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .rec-thumb-wrap img {
+    max-height: 70px;
+    max-width: 40px;
+    object-fit: contain;
+    display: block;
+  }
+
+  .rec-texts {
+    flex: 1;
+  }
+
+  .rec-name {
+    font-weight: 600;
+    color: #222;
+    margin-bottom: 2px;
+  }
+  .rec-desc {
+    color: #555;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  /* ★ 中の「この酒造を見る」リンク */
+  .rec-link {
+    font-size:10px;
+    color:#888;
+    text-decoration:none;
+    display:inline-block;
+    margin-top:4px;
+  }
+  .rec-link:hover {
+    text-decoration: underline;
+  }
+
+  /* ▼ 投票UI */
+  .vote-block {
+    text-align: center;
+    margin-top: 8px;
+  }
+  .vote-label {
+    font-size: 11px;
+    color: #666;
+    margin-bottom: 8px;
+    line-height: 1.4;
+  }
+  .vote-inputs {
+    font-size: 11px;
+    color: #444;
+    line-height: 1.4;
+    text-align: left;
+    background: #faf8f4;
+    border: 1px solid rgba(0,0,0,0.05);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 8px;
+  }
+  .vote-group {
+    margin-bottom: 16px;
+  }
+  .vote-question {
+    font-weight: 600;
+    font-size: 11px;
+    margin-bottom: 4px;
+    color: #222;
+  }
+
+  .vote-row-direction,
+  .vote-row-strength {
+    margin-top: 6px;
+  }
+
+  .vote-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #444;
+  }
+  .vote-option input[type="radio"] {
+    margin-top: 2px;
+  }
+
+  .vote-strength-label {
+    font-size: 11px;
+    color: #222;
+    margin-bottom: 4px;
+  }
+  .vote-strength-select {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .vote-strength-select label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: #444;
+  }
+
+  .vote-btn-submit {
+    font-size: 11px;
+    line-height: 1.3;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.15);
+    border-radius: 8px;
+    padding: 8px 10px;
+    min-width: 130px;
+    cursor: pointer;
+  }
+  .vote-btn-submit:active {
+    background: #faf8f4;
+  }
+  .vote-thanks {
+    font-size: 10px;
+    color: #888;
+    line-height: 1.4;
+    margin-top: 6px;
+    display: none;
+    text-align: center;
+  }
+
+  @media (max-width: 400px) {
+    body {
+      padding: 16px;
+    }
+    .card {
+      max-width: 100%;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .sake-top-layout {
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .sake-headtext {
+      text-align: center;
+      max-width: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <!-- ヘッダー（銘柄・箱イメージ） -->
+  <div class="header-block">
+    <div class="sake-top-layout">
+      <div class="sake-image-wrap">
+        <img id="sakeImg" src="" alt="product box image" />
+      </div>
+      <div class="sake-headtext">
+        <div class="sake-name" id="sakeName">-</div>
+        <div class="sake-meta" id="sakeMeta">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-wrapper">
+
+    <!-- 味わいマップ（レーダー） -->
+    <div class="radar-area" id="radarArea">
+      <div class="chart-header-row">
+        <div class="step-btn" id="prevStepBtn">＜</div>
+        <div class="subhead">
+          味わいマップ
+          <div class="current-step-label" id="currentStepLabelRadar">-</div>
+        </div>
+        <div class="step-btn" id="nextStepBtn">＞</div>
+      </div>
+
+      <canvas id="flavorRadar" width="260" height="260"></canvas>
+
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-color" style="background: rgba(181,154,90,0.25); border-color: rgba(181,154,90,0.6);"></div>
+          <div>蔵元イメージ（狙い）</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" id="legendSommelierColor" style="background: rgba(90,133,181,0.18); border-color: rgba(90,133,181,0.9);"></div>
+          <div>ソムリエ テイスティング</div>
+        </div>
+      </div>
+
+      <div class="subnote-block" id="storageNoteRadar">-</div>
+    </div>
+
+    <!-- 共感マップ -->
+    <div class="empathy-area" id="empathyArea">
+      <div class="chart-header-row">
+        <div class="step-btn" id="prevStepBtn2">＜</div>
+        <div class="subhead">
+          共感マップ
+          <div class="current-step-label" id="currentStepLabelEmp">-</div>
+        </div>
+        <div class="step-btn" id="nextStepBtn2">＞</div>
+      </div>
+
+      <canvas id="empathyMap" width="260" height="200"></canvas>
+      <div style="font-size:11px; color:#555; text-align:center; line-height:1.4; margin-top:8px;">
+        横軸：甘み5（ジューシー / まろやか） ←→ キレ5（ドライ / 辛口）<br/>
+        縦軸：軽やか5（スッキリ） ←→ コク5（濃厚・余韻）
+      </div>
+
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-color" id="legendEmpathyColor" style="background: rgba(90,133,181,0.6); border-color: rgba(90,133,181,1);"></div>
+          <div>このタイミングで飲んだ人の声</div>
+        </div>
+      </div>
+
+      <div class="subnote-block" id="storageNoteEmpathy">-</div>
+
+      <!-- 投票UI -->
+      <div class="vote-block">
+        <div class="vote-label">
+          あなたが感じた方向性と強さを教えてください。<br/>
+          （数字が大きいほど「そう感じた度合いが強い」）
+        </div>
+
+        <div class="vote-inputs">
+          <!-- どのタイミングで飲んだ？ -->
+          <div class="vote-group">
+            <div class="vote-question">いつ飲んだ時の印象ですか？</div>
+            <div class="vote-row-direction">
+              <label class="vote-option">
+                <input type="radio" name="taste_when" value="0" checked>
+                <span>開栓したその日（直後）</span>
+              </label>
+              <label class="vote-option">
+                <input type="radio" name="taste_when" value="1">
+                <span>開栓から3日くらい後</span>
+              </label>
+              <label class="vote-option">
+                <input type="radio" name="taste_when" value="2">
+                <span>開栓から5日くらい後</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 横：甘み vs キレ -->
+          <div class="vote-group">
+            <div class="vote-question">味わいの方向（横軸）</div>
+
+            <div class="vote-row-direction">
+              <label class="vote-option">
+                <input type="radio" name="taste_x_dir" value="sweet" checked>
+                <span>
+                  甘み寄り・ジューシー寄り
+                  <br/><span style="color:#777;">（まろやか / フルーティー）</span>
+                </span>
+              </label>
+              <label class="vote-option">
+                <input type="radio" name="taste_x_dir" value="dry">
+                <span>
+                  キレ寄り・辛口寄り
+                  <br/><span style="color:#777;">（ドライ / スッと切れる）</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="vote-row-strength">
+              <div class="vote-strength-label">どれくらいそう感じた？（1〜5）</div>
+              <div class="vote-strength-select">
+                <label><input type="radio" name="taste_x_power" value="1" checked>1</label>
+                <label><input type="radio" name="taste_x_power" value="2">2</label>
+                <label><input type="radio" name="taste_x_power" value="3">3</label>
+                <label><input type="radio" name="taste_x_power" value="4">4</label>
+                <label><input type="radio" name="taste_x_power" value="5">5</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- 縦：軽やか vs コク -->
+          <div class="vote-group">
+            <div class="vote-question">口あたりの方向（縦軸）</div>
+
+            <div class="vote-row-direction">
+              <label class="vote-option">
+                <input type="radio" name="taste_y_dir" value="light" checked>
+                <span>
+                  軽やか寄り・スッキリ寄り
+                  <br/><span style="color:#777;">（みずみずしい / さらっと）</span>
+                </span>
+              </label>
+              <label class="vote-option">
+                <input type="radio" name="taste_y_dir" value="rich">
+                <span>
+                  コク寄り・濃厚寄り
+                  <br/><span style="color:#777;">（余韻しっかり / まったり）</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="vote-row-strength">
+              <div class="vote-strength-label">どれくらいそう感じた？（1〜5）</div>
+              <div class="vote-strength-select">
+                <label><input type="radio" name="taste_y_power" value="1" checked>1</label>
+                <label><input type="radio" name="taste_y_power" value="2">2</label>
+                <label><input type="radio" name="taste_y_power" value="3">3</label>
+                <label><input type="radio" name="taste_y_power" value="4">4</label>
+                <label><input type="radio" name="taste_y_power" value="5">5</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button class="vote-btn-submit" id="voteSubmitBtn">この感じで投票</button>
+        <div class="vote-thanks" id="voteThanks">反映しました。このタイミングの声に追加されました。</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 説明 -->
+  <div class="explain-block">
+    これは味や香りの「良し悪し」ではなく、<br/>
+    ・蔵元が届けたい味わいのイメージ（狙い）<br/>
+    ・時間ごとのソムリエの感じ方（開栓直後〜5日後）<br/>
+    ・飲んだ人たちのリアルな声（同じタイミング）<br/>
+    をスワイプしながら見られるようにしたものです。<br/>
+    開ける前に「どんなタイプか」、開けた後に「どう育つか」を想像できます。
+  </div>
+
+  <!-- 蔵元からのメッセージ -->
+  <div class="section-title">蔵元からのメッセージ</div>
+  <div class="brewery-block">
+    <div class="brew-row-label">原材料</div>
+    <div class="brew-row-value" id="ingredients">-</div>
+
+    <div class="brew-row-label">製造年月</div>
+    <div class="brew-row-value" id="brewInfo">-</div>
+
+    <div class="brew-row-label">仕込みのこだわり</div>
+    <div class="brew-row-value" id="brewNotes">-</div>
+
+    <div class="brew-sub-materials" id="materialExplainers"></div>
+  </div>
+
+  <!-- 消費者レビュー -->
+  <div class="section-title">消費者レビュー</div>
+  <div class="notes" id="reviews"></div>
+
+  <!-- あなたの嗜好に近いおすすめ -->
+  <div class="recommend-block">
+    <div class="recommend-title">あなたの嗜好に近いおすすめ</div>
+
+    <!-- 橙雫 -->
+    <div class="rec-item" data-product-id="tohshizuku">
+      <div class="rec-thumb-wrap">
+        <img class="rec-thumb" data-thumb-for="tohshizuku" alt="橙雫" />
+      </div>
+      <div class="rec-texts">
+        <div class="rec-name">橙雫（仮） 特別純米</div>
+        <div class="rec-desc">甘み寄り・フルーティー。なめらかな後味。</div>
+
+        <a class="rec-link" href="brewery_orangeshizuku.html">
+          ▶ この酒造を見る（橙雫醸造所・茨城）
+        </a>
+      </div>
+    </div>
+
+    <!-- 清影 -->
+    <div class="rec-item" data-product-id="seiei">
+      <div class="rec-thumb-wrap">
+        <img class="rec-thumb" data-thumb-for="seiei" alt="清影" />
+      </div>
+      <div class="rec-texts">
+        <div class="rec-name">清影（仮） 辛口生原酒</div>
+        <div class="rec-desc">キレのある辛口。スッと切れる余韻が好きな人に。</div>
+
+        <a class="rec-link" href="brewery_seiei.html">
+          ▶ この酒造を見る（清影蔵・新潟）
+        </a>
+      </div>
+    </div>
+
+    <!-- 雪灯り -->
+    <div class="rec-item" data-product-id="yukiakari">
+      <div class="rec-thumb-wrap">
+        <img class="rec-thumb" data-thumb-for="yukiakari" alt="雪灯り" />
+      </div>
+      <div class="rec-texts">
+        <div class="rec-name">雪灯り（仮） 吟醸</div>
+        <div class="rec-desc">軽やかで透明感のある飲み心地。食中酒向き。</div>
+
+        <a class="rec-link" href="brewery_yukiakari.html">
+          ▶ この酒造を見る（雪灯り酒造・秋田）
+        </a>
+      </div>
+    </div>
+
+    <!-- 霧霞 -->
+    <div class="rec-item" data-product-id="kirigasumi">
+      <div class="rec-thumb-wrap">
+        <img class="rec-thumb" data-thumb-for="kirigasumi" alt="霧霞" />
+      </div>
+      <div class="rec-texts">
+        <div class="rec-name">霧霞（仮） 純米吟醸</div>
+        <div class="rec-desc">食事に寄り添う、やわらかい旨みと静かな香り。</div>
+
+        <a class="rec-link" href="brewery_kirinomori.html">
+          ▶ この酒造を見る（霧乃杜酒造・栃木）
+        </a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// =======================
+// 1. 箱イメージSVG
+// =======================
+function makeBoxDataURI(accentColor = "#c5cfd9") {
+  const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="200">
+  <rect x="30" y="10" width="60" height="180" rx="6" ry="6"
+        fill="#fdfefe"
+        stroke="rgba(0,0,0,0.15)"
+        stroke-width="1"/>
+  <path d="M90 10 L110 20 L110 190 L90 190 Z"
+        fill="rgba(0,0,0,0.05)"/>
+  <path d="M90 10 L110 20 L50 20 L30 10 Z"
+        fill="rgba(0,0,0,0.07)"/>
+  <rect x="35" y="120" width="50" height="30" rx="4" ry="4"
+        fill="${accentColor}" />
+</svg>`.trim();
+
+  const encoded = encodeURIComponent(svg)
+    .replace(/'/g,"%27")
+    .replace(/"/g,"%22");
+
+  return `data:image/svg+xml,${encoded}`;
+}
+
+// =======================
+// 2. 商品データ
+// =======================
+const PRODUCTS = {
+  "kirigasumi": {
+    name: "霧霞（仮） 純米吟醸",
+    meta: "霧乃杜酒造 / 栃木県・720ml / Alc 15%",
+    boxColor: "#d9d2b3",
+
+    breweryProfile: [4,3,4,5,3,2,3,2], // 蔵元イメージ（狙い）
+
+    tastingTimeline: [
+      {
+        key: "t0",
+        label: "開栓直後",
+        sommelierProfile: [3,4,4,4,4,2,3,2],
+        empathyPoints: [
+          { x: -0.4, y: -0.2 },
+          { x: -0.2, y:  0.3 }
+        ],
+        note: "開けてすぐ。よく冷やした状態（約5℃）でテイスティング。"
+      },
+      {
+        key: "t3",
+        label: "3日後",
+        sommelierProfile: [3,4,4,3,4,3,3,2],
+        empathyPoints: [
+          { x: -0.1, y:  0.4 },
+          { x:  0.0, y:  0.2 }
+        ],
+        note: "冷蔵（5〜7℃）で栓をしっかり閉めて保管した一例。"
+      },
+      {
+        key: "t5",
+        label: "5日後",
+        sommelierProfile: [4,3,3,3,3,3,4,3],
+        empathyPoints: [
+          { x:  0.2, y:  0.5 },
+          { x: -0.1, y: -0.1 }
+        ],
+        note: "同じく冷蔵。開けるたびに少しずつ空気に触れた状態。"
+      }
+    ],
+
+    reviews: [
+      "冷やすと白ぶどうっぽい香りで飲みやすい。",
+      "あと味がスッと消えるから重くない。食事の邪魔しない感じ。",
+      "常温だとまろい旨みが出て、ゆっくり飲みたい日向け。"
+    ],
+    ingredients: "米（国産）、米こうじ（国産米）／精米歩合55%",
+    brewInfo: "瓶詰め：2025年3月ロット",
+    brewNotes:
+      "低めの温度でゆっくり発酵させて、香りが出すぎず食事に寄り添うように仕上げています。",
+    materialExplainers: [
+      {
+        name: "米",
+        desc: "やわらかい旨味が出やすい酒米。まろっとした甘みと丸い口あたりを狙っています。"
+      },
+      {
+        name: "麹",
+        desc: "しっかり糖化→フルーティーな香りとやさしい甘み。"
+      },
+      {
+        name: "精米歩合55％",
+        desc: "外側を削って雑味を抑え、すっと消える後味を目指しています。"
+      }
+    ]
+  },
+
+  "tohshizuku": {
+    name: "橙雫（仮） 特別純米",
+    meta: "橙雫醸造所 / 茨城県・720ml / Alc 14%",
+    boxColor: "#f2c57c",
+
+    breweryProfile: [5,4,4,2,3,2,3,2],
+
+    tastingTimeline: [
+      {
+        key: "t0",
+        label: "開栓直後",
+        sommelierProfile: [4,4,4,2,3,2,3,2],
+        empathyPoints: [
+          { x: -0.6, y: 0.1 },
+          { x: -0.5, y: 0.2 }
+        ],
+        note: "冷やしてすぐ。フルーティーで甘みを強く感じやすいタイミング。"
+      },
+      {
+        key: "t3",
+        label: "3日後",
+        sommelierProfile: [4,4,4,2,4,3,3,2],
+        empathyPoints: [
+          { x: -0.4, y: 0.0 },
+          { x: -0.3, y: 0.3 }
+        ],
+        note: "冷蔵キープ。甘みは少し落ち着き、コクが感じやすくなる声も。"
+      },
+      {
+        key: "t5",
+        label: "5日後",
+        sommelierProfile: [4,3,3,2,4,3,4,3],
+        empathyPoints: [
+          { x: -0.2, y: 0.4 }
+        ],
+        note: "やや丸い印象に。ぬるめで飲むと“まろいデザート感”と言われやすい。"
+      }
+    ],
+
+    reviews: [
+      "フルーティーでやさしい甘さ。デザートみたいに飲める。",
+      "アルコール感が強すぎなくて女子会でもいける感じ。",
+      "冷やすとジューシー、ぬるめだとまろい。二度おいしい。"
+    ],
+    ingredients: "米（国産）、米こうじ（国産米）／精米歩合60%／協会酵母1801使用",
+    brewInfo: "蔵出し：2025年4月出荷分",
+    brewNotes:
+      "しぼったらすぐ冷温で香りを閉じ込め、果実っぽい甘みを活かしています。",
+    materialExplainers: [
+      {
+        name: "米",
+        desc: "ジューシーな甘みと柔らかい口当たりが出やすい品種。"
+      },
+      {
+        name: "麹",
+        desc: "甘み強めの設計。“フルーティー”な印象につながることが多い。"
+      },
+      {
+        name: "酵母1801",
+        desc: "白桃・メロンを思わせる華やかな香りを生みやすい協会酵母。"
+      },
+      {
+        name: "精米歩合60％",
+        desc: "旨味も残して“飲んだ感”をちゃんと出すバランス。"
+      }
+    ]
+  },
+
+  "seiei": {
+    name: "清影（仮） 辛口生原酒",
+    meta: "清影蔵 / 新潟県・720ml / Alc 16%",
+    boxColor: "#9bb7d9",
+
+    breweryProfile: [1,3,2,5,4,3,4,3],
+
+    tastingTimeline: [
+      {
+        key: "t0",
+        label: "開栓直後",
+        sommelierProfile: [2,3,2,5,4,3,4,3],
+        empathyPoints: [
+          { x: 0.5, y: 0.2 },
+          { x: 0.6, y: 0.4 }
+        ],
+        note: "火入れ・加水なしの生原酒。力強さと鋭いキレをダイレクトに感じる瞬間。"
+      },
+      {
+        key: "t3",
+        label: "3日後",
+        sommelierProfile: [2,3,2,5,4,3,4,4],
+        empathyPoints: [
+          { x: 0.7, y: 0.3 }
+        ],
+        note: "冷蔵で少し丸み。まだ辛口キレは健在だが、余韻に厚みが出たという声。"
+      },
+      {
+        key: "t5",
+        label: "5日後",
+        sommelierProfile: [2,2,2,4,4,4,4,4],
+        empathyPoints: [
+          { x: 0.5, y: 0.5 }
+        ],
+        note: "角が取れてコクっぽさを感じる人が増える。刺身以外にも広がると言われやすい。"
+      }
+    ],
+
+    reviews: [
+      "かなりキレる。刺身と無限に合う感じ。",
+      "辛口だけどトゲがなくてスッと切れる。",
+      "余韻は長め。飲みごたえあるのに雑味が少ない。"
+    ],
+    ingredients: "米（新潟県産）、米こうじ（新潟県産米）／精米歩合58%／無濾過生原酒",
+    brewInfo: "搾り：2025年2月上槽分",
+    brewNotes:
+      "加水も火入れもしていません。力強さとクリアなキレをストレートに感じてほしい一本です。",
+    materialExplainers: [
+      {
+        name: "米",
+        desc: "シャープな後味になりやすい県産米。雑味が少なくクリア。"
+      },
+      {
+        name: "麹",
+        desc: "甘さは控えめ、透明感とキレを優先する設計。"
+      },
+      {
+        name: "生原酒",
+        desc: "火入れ・加水なし。フレッシュな香りと押しのある旨味。"
+      },
+      {
+        name: "精米歩合58％",
+        desc: "ある程度削ってクリアさを出しつつ、骨格は残している。"
+      }
+    ]
+  },
+
+  "yukiakari": {
+    name: "雪灯り（仮） 吟醸",
+    meta: "雪灯り酒造 / 秋田県・720ml / Alc 15%",
+    boxColor: "#e3eef6",
+
+    breweryProfile: [3,4,4,3,2,1,2,2],
+
+    tastingTimeline: [
+      {
+        key: "t0",
+        label: "開栓直後",
+        sommelierProfile: [3,4,4,3,2,1,2,2],
+        empathyPoints: [
+          { x: -0.2, y: -0.5 },
+          { x: -0.1, y: -0.6 }
+        ],
+        note: "冷やしてすぐは軽やかでスッと入る。食中酒向きと感じる人が多いタイミング。"
+      },
+      {
+        key: "t3",
+        label: "3日後",
+        sommelierProfile: [3,4,3,3,2,2,2,2],
+        empathyPoints: [
+          { x:  0.0, y: -0.4 }
+        ],
+        note: "冷蔵のまま。香りは少し落ち着くが、クリアさはキープという声。"
+      },
+      {
+        key: "t5",
+        label: "5日後",
+        sommelierProfile: [2,3,3,2,2,2,2,3],
+        empathyPoints: [
+          { x: -0.1, y: -0.3 }
+        ],
+        note: "さらにやさしくなって『水みたいに飲める』という表現が増えることも。"
+      }
+    ],
+
+    reviews: [
+      "軽くてスッと飲める。食中にちょうどいい。",
+      "“日本酒きつい”って人にも入りやすいきれいな香り。",
+      "冷やすと透明感あって水みたいにいける。"
+    ],
+    ingredients: "米（秋田県産）、米こうじ（秋田県産米）／精米歩合55%",
+    brewInfo: "瓶詰め：2025年1月ロット",
+    brewNotes:
+      "軽やかさと香りのきれいさを大切に、低温でゆっくり発酵しています。",
+    materialExplainers: [
+      {
+        name: "米",
+        desc: "軽やかな飲み口に向きやすい米を使用。すっきりした印象に。"
+      },
+      {
+        name: "麹",
+        desc: "香りをきれいに立てる方向。重くならず透明感のある香り。"
+      },
+      {
+        name: "精米歩合55％",
+        desc: "雑味を抑えてクリアな後味と透明感を引き出します。"
+      }
+    ]
+  }
+};
+
+let currentProductId = "kirigasumi";
+let currentStepIndex = 0;
+
+// =======================
+// レーダーチャート
+// =======================
+function drawRadarBase(ctx, cx, cy, maxR, axes, maxValue, labels) {
+  ctx.strokeStyle = "rgba(0,0,0,0.08)";
+  ctx.lineWidth = 1;
+  for (let level = 1; level <= maxValue; level++) {
+    const r = (maxR * level) / maxValue;
+    ctx.beginPath();
+    for (let i = 0; i < axes; i++) {
+      const a = ((Math.PI * 2) / axes) * i - Math.PI / 2;
+      const x = cx + r * Math.cos(a);
+      const y = cy + r * Math.sin(a);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "rgba(0,0,0,0.12)";
+  for (let i = 0; i < axes; i++) {
+    const a = ((Math.PI * 2) / axes) * i - Math.PI / 2;
+    const x = cx + maxR * Math.cos(a);
+    const y = cy + maxR * Math.sin(a);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#444";
+  ctx.font = "11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < axes; i++) {
+    const a = ((Math.PI * 2) / axes) * i - Math.PI / 2;
+    const labelRadius = maxR + 14;
+    const lx = cx + labelRadius * Math.cos(a);
+    const ly = cy + labelRadius * Math.sin(a);
+    ctx.fillText(labels[i] ?? "", lx, ly);
+  }
+}
+
+function drawRadarDataset(ctx, cx, cy, maxR, maxValue, dataValues, fillColor, strokeColor) {
+  const axes = dataValues.length;
+
+  ctx.beginPath();
+  for (let i = 0; i < axes; i++) {
+    const val = dataValues[i];
+    const r = (maxR * val) / maxValue;
+    const a = ((Math.PI * 2) / axes) * i - Math.PI / 2;
+    const x = cx + r * Math.cos(a);
+    const y = cy + r * Math.sin(a);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+
+  ctx.fillStyle = fillColor;
+  ctx.fill();
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = strokeColor;
+  for (let i = 0; i < axes; i++) {
+    const val = dataValues[i];
+    const r = (maxR * val) / maxValue;
+    const a = ((Math.PI * 2) / axes) * i - Math.PI / 2;
+    const x = cx + r * Math.cos(a);
+    const y = cy + r * Math.sin(a);
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawFlavorRadarForStep(canvas, productData, stepIndex) {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const maxValue = 5;
+  const size = Math.min(canvas.width, canvas.height);
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const maxR = size * 0.40;
+  const labels = [
+    "甘さ","香りの華やかさ","フルーティー感","キレ",
+    "余韻","コク","旨味","酸味"
+  ];
+
+  const timeline = productData.tastingTimeline[stepIndex];
+  if (!timeline) return;
+
+  drawRadarBase(ctx, cx, cy, maxR, labels.length, maxValue, labels);
+
+  // 蔵元イメージ（固定）
+  drawRadarDataset(
+    ctx, cx, cy, maxR, maxValue,
+    productData.breweryProfile,
+    "rgba(181,154,90,0.25)",
+    "rgba(181,154,90,0.6)"
+  );
+
+  // 今のタイミングのソムリエ評価（タイミングごとに色を変える）
+  const stepColors = [
+    { fill:"rgba(90,133,181,0.18)", stroke:"rgba(90,133,181,0.9)"  }, // t0
+    { fill:"rgba(90,181,133,0.18)", stroke:"rgba(90,181,133,0.9)"  }, // t3
+    { fill:"rgba(181,90,133,0.18)", stroke:"rgba(181,90,133,0.9)" }  // t5
+  ];
+  const col = stepColors[stepIndex] || stepColors[0];
+
+  drawRadarDataset(
+    ctx, cx, cy, maxR, maxValue,
+    timeline.sommelierProfile,
+    col.fill,
+    col.stroke
+  );
+
+  document.getElementById("currentStepLabelRadar").textContent = timeline.label;
+  document.getElementById("storageNoteRadar").textContent =
+    timeline.note + "（保存環境でまったく違う味になることがあります）";
+
+  const legendSommelierColor = document.getElementById("legendSommelierColor");
+  legendSommelierColor.style.background = col.fill;
+  legendSommelierColor.style.borderColor = col.stroke;
+}
+
+// =======================
+// 共感マップ
+// =======================
+function drawEmpathyMapForStep(canvas, productData, stepIndex) {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const w = canvas.width;
+  const h = canvas.height;
+  const padding = 24;
+  const xMin = -1, xMax = 1;
+  const yMin = -1, yMax = 1;
+
+  const timeline = productData.tastingTimeline[stepIndex];
+  if (!timeline) return;
+
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = "rgba(0,0,0,0.12)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(padding, padding, w - padding*2, h - padding*2);
+
+  ctx.strokeStyle = "rgba(0,0,0,0.1)";
+  ctx.beginPath();
+  ctx.moveTo(w/2, padding);
+  ctx.lineTo(w/2, h - padding);
+  ctx.moveTo(padding, h/2);
+  ctx.lineTo(w - padding, h/2);
+  ctx.stroke();
+
+  ctx.fillStyle = "#444";
+  ctx.font = "10px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  ctx.fillText("甘み5 / まろやか", padding + 40, h/2 + 20);
+  ctx.fillText("キレ5 / 辛口",     w - padding - 40, h/2 + 20);
+
+  ctx.save();
+  ctx.translate(w/2 - 35, padding + 20);
+  ctx.fillText("コク5 / 濃厚", 0, 0);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(w/2 - 46, h - padding - 20);
+  ctx.fillText("軽やか5 / スッキリ", 0, 0);
+  ctx.restore();
+
+  const stepColors = [
+    "rgba(90,133,181,0.6)",   // t0
+    "rgba(90,181,133,0.6)",   // t3
+    "rgba(181,90,133,0.6)"    // t5
+  ];
+  const dotColor = stepColors[stepIndex] || stepColors[0];
+
+  timeline.empathyPoints.forEach(p => {
+    const nx = (p.x - xMin) / (xMax - xMin);
+    const ny = (p.y - yMin) / (yMax - yMin);
+    const px = padding + nx * (w - padding*2);
+    const py = h - padding - ny * (h - padding*2);
+
+    ctx.beginPath();
+    ctx.fillStyle = dotColor;
+    ctx.arc(px, py, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  document.getElementById("currentStepLabelEmp").textContent = timeline.label;
+  document.getElementById("storageNoteEmpathy").textContent =
+    timeline.note +
+    "（これは一例です。ご家庭の保存・温度で印象は大きく変わります）";
+
+  const legendEmpathyColor = document.getElementById("legendEmpathyColor");
+  legendEmpathyColor.style.background = dotColor;
+  legendEmpathyColor.style.borderColor = dotColor;
+}
+
+// =======================
+// 投票処理
+// =======================
+function dirPowerToCoord(isPositiveDir, power) {
+  const p = parseInt(power, 10);
+  const magnitude = 0.2 + (p - 1) * (0.6 / 4); // 1->0.2, 5->0.8
+  return isPositiveDir ? magnitude : -magnitude;
+}
+
+function addVotePoint() {
+  const prod = PRODUCTS[currentProductId];
+  if (!prod) return;
+
+  const whenIndex = parseInt(document.querySelector('input[name="taste_when"]:checked').value, 10);
+  const xDir = document.querySelector('input[name="taste_x_dir"]:checked').value;
+  const xPower = document.querySelector('input[name="taste_x_power"]:checked').value;
+  const yDir = document.querySelector('input[name="taste_y_dir"]:checked').value;
+  const yPower = document.querySelector('input[name="taste_y_power"]:checked').value;
+
+  // x: 甘み=左(-) / キレ=右(+)
+  const xCoord = dirPowerToCoord(xDir === "dry", xPower);
+  // y: 軽やか=下(-) / コク=上(+)
+  const yCoord = dirPowerToCoord(yDir === "rich", yPower);
+
+  const newPoint = { x: xCoord, y: yCoord };
+
+  const timeline = prod.tastingTimeline[whenIndex];
+  if (timeline) {
+    timeline.empathyPoints.push(newPoint);
+  }
+
+  if (whenIndex === currentStepIndex) {
+    drawEmpathyMapForStep(document.getElementById("empathyMap"), prod, currentStepIndex);
+  }
+
+  const thanksEl = document.getElementById("voteThanks");
+  thanksEl.style.display = "block";
+  setTimeout(() => {
+    thanksEl.style.display = "none";
+  }, 2000);
+}
+
+// =======================
+// 商品情報を画面に反映
+// =======================
+function renderStaticProductInfo(productId) {
+  const data = PRODUCTS[productId];
+  if (!data) return;
+
+  // 箱サムネ
+  const boxURI = makeBoxDataURI(data.boxColor);
+  document.getElementById("sakeImg").src = boxURI;
+
+  // レコメンド一覧のサムネ
+  document.querySelectorAll(".rec-thumb").forEach(imgEl => {
+    const targetId = imgEl.getAttribute("data-thumb-for");
+    const targetData = PRODUCTS[targetId];
+    if (targetData) {
+      imgEl.src = makeBoxDataURI(targetData.boxColor);
+    }
+  });
+
+  // ヘッダー情報
+  document.getElementById("sakeName").textContent = data.name;
+  document.getElementById("sakeMeta").textContent = data.meta;
+
+  // 蔵元メッセージ
+  document.getElementById("ingredients").textContent = data.ingredients;
+  document.getElementById("brewInfo").textContent   = data.brewInfo;
+  document.getElementById("brewNotes").textContent  = data.brewNotes;
+
+  // 原料の説明
+  const matWrap = document.getElementById("materialExplainers");
+  matWrap.innerHTML = "";
+  data.materialExplainers.forEach(m => {
+    const row = document.createElement("div");
+    row.className = "brew-mat-row";
+
+    const title = document.createElement("div");
+    title.className = "brew-mat-name";
+    title.textContent = m.name;
+
+    const desc = document.createElement("div");
+    desc.className = "brew-mat-desc";
+    desc.textContent = m.desc;
+
+    row.appendChild(title);
+    row.appendChild(desc);
+    matWrap.appendChild(row);
+  });
+
+  // レビュー
+  const reviewsEl = document.getElementById("reviews");
+  reviewsEl.innerHTML = "";
+  data.reviews.forEach(r => {
+    const p = document.createElement("p");
+    p.textContent = `「${r}」`;
+    reviewsEl.appendChild(p);
+  });
+}
+
+// =======================
+// スワイプ・ボタンで step を回す
+// =======================
+function changeStep(delta) {
+  const data = PRODUCTS[currentProductId];
+  const maxIndex = data.tastingTimeline.length - 1;
+  currentStepIndex = currentStepIndex + delta;
+  if (currentStepIndex < 0) currentStepIndex = 0;
+  if (currentStepIndex > maxIndex) currentStepIndex = maxIndex;
+  renderChartsForStep();
+}
+
+document.getElementById("prevStepBtn").addEventListener("click", () => changeStep(-1));
+document.getElementById("nextStepBtn").addEventListener("click", () => changeStep(1));
+document.getElementById("prevStepBtn2").addEventListener("click", () => changeStep(-1));
+document.getElementById("nextStepBtn2").addEventListener("click", () => changeStep(1));
+
+function attachSwipe(el) {
+  let startX = null;
+  el.addEventListener("touchstart", (e) => {
+    if (e.touches && e.touches.length === 1) {
+      startX = e.touches[0].clientX;
+    }
+  });
+  el.addEventListener("touchend", (e) => {
+    if (startX === null) return;
+    const endX = (e.changedTouches && e.changedTouches[0].clientX) || startX;
+    const diff = endX - startX;
+    const threshold = 50;
+    if (diff > threshold) {
+      changeStep(-1);
+    } else if (diff < -threshold) {
+      changeStep(1);
+    }
+    startX = null;
+  });
+}
+attachSwipe(document.getElementById("radarArea"));
+attachSwipe(document.getElementById("empathyArea"));
+
+// =======================
+// 今のステップでチャート再描画
+// =======================
+function renderChartsForStep() {
+  const data = PRODUCTS[currentProductId];
+  drawFlavorRadarForStep(document.getElementById("flavorRadar"), data, currentStepIndex);
+  drawEmpathyMapForStep(document.getElementById("empathyMap"), data, currentStepIndex);
+}
+
+// =======================
+// 投票ボタン
+// =======================
+document.getElementById("voteSubmitBtn").addEventListener("click", addVotePoint);
+
+// =======================
+// 初期表示
+// =======================
+renderStaticProductInfo(currentProductId);
+renderChartsForStep();
+
+// =======================
+// おすすめカードの挙動
+// =======================
+// カード自体をタップすると銘柄を切り替えて上のチャートを更新する
+// ただし「この酒造を見る」リンク(.rec-link)を押した場合は、そのリンク遷移を優先して何もしない
+document.querySelectorAll(".rec-item").forEach(item => {
+  item.addEventListener("click", (e) => {
+    if (e.target.closest(".rec-link")) {
+      // 蔵元ページリンク押されたので遷移してOK。ここでは何もしない。
+      return;
+    }
+    const id = item.getAttribute("data-product-id");
+    if (!id) return;
+
+    currentProductId = id;
+    currentStepIndex = 0; // 切り替えたら開栓直後にもどす
+    renderStaticProductInfo(currentProductId);
+    renderChartsForStep();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+});
+</script>
+
+</body>
+</html>
